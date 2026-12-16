@@ -1,0 +1,412 @@
+import java.util.*;
+
+// Custom Exception
+class SlotUnavailableException extends Exception {
+    public SlotUnavailableException(String message) {
+        super(message);
+    }
+}
+
+// Interface
+interface Bookable {
+    boolean bookSlot(String slot) throws SlotUnavailableException;
+    void cancelSlot(String slot);
+}
+
+// 1. ABSTRACTION
+abstract class User {
+    protected String id;
+    protected String name;
+    protected String contact;
+
+    public User(String id, String name, String contact) {
+        this.id = id;
+        this.name = name;
+        this.contact = contact;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public abstract double calculateFee();
+
+    public abstract void displayProfile();
+}
+
+// 2. INHERITANCE
+class Doctor extends User implements Bookable {
+
+    protected String specialization;
+    protected double baseFee;
+    protected Map<String, String> schedule;
+
+    public Doctor(String id, String name, String contact,
+                  String specialization, double baseFee,
+                  List<String> timeSlots) {
+
+        super(id, name, contact);
+
+        this.specialization = specialization;
+        this.baseFee = baseFee;
+
+        schedule = new LinkedHashMap<>();
+
+        for (String slot : timeSlots) {
+            schedule.put(slot, null);
+        }
+    }
+
+    public String getSpecialization() {
+        return specialization;
+    }
+
+    @Override
+    public double calculateFee() {
+        return baseFee;
+    }
+
+    @Override
+    public boolean bookSlot(String slot)
+            throws SlotUnavailableException {
+
+        if (!schedule.containsKey(slot)) {
+            throw new SlotUnavailableException(
+                "Invalid slot: " + slot
+            );
+        }
+
+        if (schedule.get(slot) != null) {
+            throw new SlotUnavailableException(
+                "Slot " + slot + " is already booked!"
+            );
+        }
+
+        schedule.put(slot, "RESERVED");
+
+        return true;
+    }
+
+    public void assignPatientToSlot(String slot, String patientName) {
+        if (schedule.containsKey(slot)
+                && "RESERVED".equals(schedule.get(slot))) {
+            schedule.put(slot, patientName);
+        }
+    }
+
+    @Override
+    public void cancelSlot(String slot) {
+
+        if (schedule.containsKey(slot)
+                && schedule.get(slot) != null) {
+
+            schedule.put(slot, null);
+            System.out.println("Appointment cancelled successfully!");
+
+        } else {
+            System.out.println("No booking found for this slot.");
+        }
+    }
+
+    public void showAvailableSlots() {
+
+        System.out.println("\nSlots for Dr. " + name);
+
+        for (Map.Entry<String, String> entry : schedule.entrySet()) {
+
+            String status = (entry.getValue() == null)
+                    ? "[AVAILABLE]" : "[BOOKED]";
+
+            System.out.println(
+                entry.getKey() + " : " + status
+            );
+        }
+    }
+
+    @Override
+    public void displayProfile() {
+
+        System.out.printf(
+            "ID: %s | Dr. %-12s | Spec: %-15s | Fee: Rs. %.2f%n",
+            id, name, specialization, calculateFee()
+        );
+    }
+}
+
+// 3. POLYMORPHISM
+class SpecialistDoctor extends Doctor {
+
+    private double prioritySurcharge;
+
+    public SpecialistDoctor(String id, String name, String contact,
+                            String specialization, double baseFee,
+                            double prioritySurcharge,
+                            List<String> timeSlots) {
+
+        super(id, name, contact, specialization, baseFee, timeSlots);
+
+        this.prioritySurcharge = prioritySurcharge;
+    }
+
+    @Override
+    public double calculateFee() {
+        return baseFee + prioritySurcharge;
+    }
+
+    @Override
+    public void displayProfile() {
+
+        System.out.printf(
+            "ID: %s | Dr. %-12s | Spec: %-15s | Fee: Rs. %.2f%n",
+            id, name, specialization, calculateFee()
+        );
+    }
+}
+
+// PATIENT CLASS
+class Patient extends User {
+
+    private int age;
+    private String symptoms;
+
+    public Patient(String id, String name, String contact,
+                   int age, String symptoms) {
+
+        super(id, name, contact);
+
+        this.age = age;
+        this.symptoms = symptoms;
+    }
+
+    public int getAge() {
+        return age;
+    }
+
+    public String getSymptoms() {
+        return symptoms;
+    }
+
+    @Override
+    public double calculateFee() {
+        return 0.0;
+    }
+
+    @Override
+    public void displayProfile() {
+
+        System.out.println("\n========== PATIENT DETAILS ==========");
+        System.out.println("Patient ID : " + id);
+        System.out.println("Name       : " + name);
+        System.out.println("Contact    : " + contact);
+        System.out.println("Age        : " + age);
+        System.out.println("Symptoms   : " + symptoms);
+        System.out.println("=====================================");
+    }
+}
+
+// MAIN CLASS
+public class Main {
+
+    public static void main(String[] args) {
+
+        Scanner sc = new Scanner(System.in);
+
+        List<String> slots = Arrays.asList(
+            "10:00 AM",
+            "11:00 AM",
+            "12:00 PM",
+            "02:00 PM"
+        );
+
+        // Creating Doctors
+        Doctor doctor1 = new Doctor(
+            "D101", "Rahul", "9876543210",
+            "General", 500, slots
+        );
+
+        SpecialistDoctor doctor2 = new SpecialistDoctor(
+            "D102", "Arun", "9876543211",
+            "Cardiology", 1000, 300, slots
+        );
+
+        // ENTER PATIENT DETAILS
+        System.out.println("====================================");
+        System.out.println("   DOCTOR APPOINTMENT BOOKING SYSTEM");
+        System.out.println("====================================");
+
+        System.out.println("\nEnter Patient Details");
+
+        System.out.print("Enter Patient ID: ");
+        String id = sc.nextLine();
+
+        System.out.print("Enter Patient Name: ");
+        String name = sc.nextLine();
+
+        System.out.print("Enter Contact Number: ");
+        String contact = sc.nextLine();
+
+        System.out.print("Enter Age: ");
+        int age = sc.nextInt();
+        sc.nextLine();
+
+        System.out.print("Enter Symptoms: ");
+        String symptoms = sc.nextLine();
+
+        Patient patient = new Patient(
+            id, name, contact, age, symptoms
+        );
+
+        int choice;
+
+        do {
+
+            System.out.println("\n========== MAIN MENU ==========");
+            System.out.println("1. View Doctors");
+            System.out.println("2. View Available Slots");
+            System.out.println("3. Book Appointment");
+            System.out.println("4. Cancel Appointment");
+            System.out.println("5. View Patient Details");
+            System.out.println("6. Exit");
+
+            System.out.print("\nEnter your choice: ");
+
+            choice = sc.nextInt();
+            sc.nextLine();
+
+            try {
+
+                switch (choice) {
+
+                    case 1:
+
+                        System.out.println("\nAVAILABLE DOCTORS");
+
+                        doctor1.displayProfile();
+                        doctor2.displayProfile();
+
+                        break;
+
+                    case 2:
+
+                        doctor1.showAvailableSlots();
+                        doctor2.showAvailableSlots();
+
+                        break;
+
+                    case 3:
+
+                        System.out.println("\nSelect Doctor:");
+                        System.out.println("1. Dr. Rahul");
+                        System.out.println("2. Dr. Arun");
+
+                        int d = sc.nextInt();
+                        sc.nextLine();
+
+                        Doctor selectedDoctor;
+
+                        if (d == 1) {
+                            selectedDoctor = doctor1;
+                        } else if (d == 2) {
+                            selectedDoctor = doctor2;
+                        } else {
+                            System.out.println("Invalid Doctor Choice!");
+                            break;
+                        }
+
+                        selectedDoctor.showAvailableSlots();
+
+                        System.out.print("\nEnter Time Slot: ");
+                        String slot = sc.nextLine();
+
+                        if (selectedDoctor.bookSlot(slot)) {
+
+                            selectedDoctor.assignPatientToSlot(
+                                slot, patient.getName()
+                            );
+
+                            System.out.println("\n================================");
+                            System.out.println(" APPOINTMENT BOOKED SUCCESSFULLY");
+                            System.out.println("================================");
+
+                            System.out.println("Patient ID : " + patient.getId());
+                            System.out.println("Patient    : " + patient.getName());
+                            System.out.println("Age        : " + patient.getAge());
+                            System.out.println("Symptoms   : " + patient.getSymptoms());
+                            System.out.println("Doctor     : " + selectedDoctor.getName());
+                            System.out.println("Specialization : " + selectedDoctor.getSpecialization());
+                            System.out.println("Time Slot  : " + slot);
+
+                            System.out.println(
+                                "Consultation Fee: Rs. "
+                                + selectedDoctor.calculateFee()
+                            );
+
+                            System.out.println("================================");
+                        }
+
+                        break;
+
+                    case 4:
+
+                        System.out.println("\nSelect Doctor:");
+                        System.out.println("1. Dr. Rahul");
+                        System.out.println("2. Dr. Arun");
+
+                        int c = sc.nextInt();
+                        sc.nextLine();
+
+                        Doctor cancelDoctor;
+
+                        if (c == 1) {
+                            cancelDoctor = doctor1;
+                        } else if (c == 2) {
+                            cancelDoctor = doctor2;
+                        } else {
+                            System.out.println("Invalid Doctor Choice!");
+                            break;
+                        }
+
+                        cancelDoctor.showAvailableSlots();
+
+                        System.out.print("\nEnter Slot to Cancel: ");
+                        String cancelSlot = sc.nextLine();
+
+                        cancelDoctor.cancelSlot(cancelSlot);
+
+                        break;
+
+                    case 5:
+
+                        patient.displayProfile();
+
+                        break;
+
+                    case 6:
+
+                        System.out.println(
+                            "\nThank you for using Doctor Appointment System!"
+                        );
+
+                        break;
+
+                    default:
+
+                        System.out.println("Invalid Choice!");
+
+                }
+
+            } catch (SlotUnavailableException e) {
+
+                System.out.println("\nBooking Error: " + e.getMessage());
+
+            }
+
+        } while (choice != 6);
+
+        sc.close();
+    }
+}
